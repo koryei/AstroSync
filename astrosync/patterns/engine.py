@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from astrosync.audio.analyzer import AudioMetrics
 from astrosync.protocol import ProjectorState, SyncFrame, clamp_byte
 
-AVAILABLE_MODES = ("ncs", "aurora", "breathe", "solid", "strobe", "split")
+AVAILABLE_MODES = ("ncs", "ncs_drop", "aurora", "breathe", "solid", "strobe", "split")
 
 
 def hsv_to_rgb(hue: float, sat: float, val: float) -> tuple[int, int, int]:
@@ -266,6 +266,81 @@ class NcsReactivePattern(PatternStrategy):
         )
 
 
+class NcsOverdrivePattern(PatternStrategy):
+    """Aggressive drop mode: near-dark dips, 100% kick slams, hard palette snaps, star bursts.
+
+    Tracks beat rising edges so the room snaps to a new high-contrast color pair
+    once per kick instead of flickering erratically during the beat decay tail.
+    """
+
+    name = "ncs_drop"
+    _PALETTES: tuple[tuple[tuple[int, int, int], tuple[int, int, int]], ...] = (
+        ((0, 145, 255), (255, 25, 165)),    # Electric blue / hot magenta
+        ((155, 35, 255), (255, 195, 15)),   # Ultraviolet / NCS gold
+        ((0, 255, 215), (255, 35, 65)),     # Cyber cyan / crimson
+        ((255, 95, 0), (40, 80, 255)),      # Festival amber / cobalt
+        ((0, 235, 130), (205, 0, 255)),     # Laser emerald / acid violet
+        ((255, 255, 255), (0, 165, 255)),   # Ice flash / deep cyan
+    )
+
+    def __init__(self) -> None:
+        self._palette_index = 0
+        self._was_high_beat = False
+
+    def render(
+        self, t_s: float, audio: AudioMetrics, settings: EngineSettings
+    ) -> tuple[ProjectorState, ProjectorState]:
+        del t_s
+        pa, pb = settings.projector_a, settings.projector_b
+        react = settings.audio_reactivity
+
+        # Rising-edge detection flips the palette exactly once per distinct kick hit.
+        beat_is_high = audio.beat >= 0.72
+        if beat_is_high and not self._was_high_beat:
+            self._palette_index = (self._palette_index + 1) % len(self._PALETTES)
+        self._was_high_beat = beat_is_high
+
+        base_a, base_b = self._PALETTES[self._palette_index]
+
+        # Near-black pre-drop floor (0.04) lets the silence breathe before slamming to 1.0.
+        kick = max(audio.beat, audio.bass * 0.85)
+        dynamic_a = 0.04 + (min(1.0, math.pow(kick, 1.35) * 1.18)) * 0.96
+        dynamic_b = 0.04 + (min(1.0, math.pow(max(audio.beat * 0.92, audio.mid * 0.82 + audio.high * 0.45), 1.3) * 1.15)) * 0.96
+
+        level_a = 0.50 * (1.0 - react) + dynamic_a * react
+        level_b = 0.50 * (1.0 - react) + dynamic_b * react
+
+        # Brief white-hot punch on peak kicks mimics hard NCS drop flashes.
+        flash = max(0.0, (audio.beat - 0.82) / 0.18) * 0.42 * react
+        rgb_a = _scale_rgb(
+            (
+                int(base_a[0] + (255 - base_a[0]) * flash),
+                int(base_a[1] + (255 - base_a[1]) * flash),
+                int(base_a[2] + (255 - base_a[2]) * flash),
+            ),
+            level_a,
+            pa.brightness,
+        )
+        rgb_b = _scale_rgb(
+            (
+                int(base_b[0] + (255 - base_b[0]) * flash * 0.85),
+                int(base_b[1] + (255 - base_b[1]) * flash * 0.85),
+                int(base_b[2] + (255 - base_b[2]) * flash * 0.85),
+            ),
+            level_b,
+            pb.brightness,
+        )
+
+        # Star laser stays dim during quiet gaps and bursts to 100% right on drops.
+        burst = 1.0 if audio.beat >= 0.60 else (0.06 + audio.high * 0.45)
+        motor_a = clamp_byte((0.18 + kick * 0.82 * react) * 255.0)
+        motor_b = clamp_byte((0.16 + max(audio.mid, audio.high) * 0.84 * react) * 255.0)
+        return (
+            ProjectorState(*rgb_a, motor_a, _laser_level(pa, burst)),
+            ProjectorState(*rgb_b, motor_b, _laser_level(pb, burst)),
+        )
+
+
 class DualSplitPattern(PatternStrategy):
     """Splits frequency bands across rooms: Projector A = bass kicks, B = melody/hats."""
 
@@ -293,6 +368,7 @@ class PatternEngine:
     def __init__(self, initial_mode: str = "ncs") -> None:
         strategies: list[PatternStrategy] = [
             NcsReactivePattern(),
+            NcsOverdrivePattern(),
             AuroraPattern(),
             BreathePattern(),
             SolidPattern(),

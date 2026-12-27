@@ -89,11 +89,11 @@ def default_showcase_playlist() -> AutomationPlaylist:
                 audio_reactivity=0.75,
             ),
             AutomationStep(
-                label="NCS drop",
-                mode="ncs",
+                label="NCS drop (overdrive)",
+                mode="ncs_drop",
                 duration_s=24.0,
-                speed=1.15,
-                audio_reactivity=0.96,
+                speed=1.2,
+                audio_reactivity=1.0,
             ),
             AutomationStep(
                 label="Bass vs melody split",

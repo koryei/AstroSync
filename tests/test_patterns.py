@@ -48,6 +48,35 @@ class PatternTests(unittest.TestCase):
         high_only = engine.render_frame(0.0, AudioMetrics(bass=0.0, mid=0.9, high=1.0, beat=0.0), settings)
         self.assertGreater(high_only.projectors[1].red, high_only.projectors[0].red)
 
+    def test_ncs_overdrive_drops_dark_slams_beats_and_snaps_palette_once_per_kick(self) -> None:
+        engine = PatternEngine(initial_mode="ncs_drop")
+        settings = EngineSettings(mode="ncs_drop", audio_reactivity=1.0, laser_master_enabled=True)
+
+        quiet = engine.render_frame(0.0, AudioMetrics(bass=0.0, mid=0.0, high=0.0, beat=0.0), settings)
+        self.assertLessEqual(max(quiet.projectors[0].as_tuple()[:3]), 20)
+        self.assertLess(quiet.projectors[0].laser, 30)
+
+        # First kick slams brightness to full and snaps to a new color pair.
+        kick_1 = engine.render_frame(0.5, AudioMetrics(bass=0.95, mid=0.8, high=0.7, beat=1.0), settings)
+        self.assertGreaterEqual(max(kick_1.projectors[0].as_tuple()[:3]), 240)
+        self.assertEqual(kick_1.projectors[0].laser, 255)
+        self.assertEqual(kick_1.projectors[1].laser, 255)
+
+        # Holding beat high during the same hit must NOT advance palette again.
+        still_high = engine.render_frame(0.52, AudioMetrics(bass=0.95, mid=0.8, high=0.7, beat=1.0), settings)
+        self.assertEqual(still_high.projectors[0].as_tuple()[:3], kick_1.projectors[0].as_tuple()[:3])
+
+        # Drop beat below threshold, then trigger a second kick -> color palette flips.
+        engine.render_frame(0.7, AudioMetrics(bass=0.1, mid=0.1, high=0.1, beat=0.1), settings)
+        kick_2 = engine.render_frame(0.98, AudioMetrics(bass=0.95, mid=0.8, high=0.7, beat=1.0), settings)
+        self.assertNotEqual(kick_2.projectors[0].as_tuple()[:3], kick_1.projectors[0].as_tuple()[:3])
+
+        # Laser master off must still force both overdrive star bursts to 0.
+        settings.laser_master_enabled = False
+        safe_kick = engine.render_frame(1.4, AudioMetrics(bass=1.0, mid=1.0, high=1.0, beat=1.0), settings)
+        self.assertEqual(safe_kick.projectors[0].laser, 0)
+        self.assertEqual(safe_kick.projectors[1].laser, 0)
+
     def test_automation_playlist_cycles_across_durations(self) -> None:
         playlist = default_showcase_playlist()
         settings = EngineSettings(laser_master_enabled=False)
