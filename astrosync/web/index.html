@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AstroSync — Dual Galaxy Projector Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="studio">
+      <section class="viewport-pane" aria-label="Ceiling projection simulator">
+        <div class="ceiling-stage">
+          <canvas id="ceiling-canvas"></canvas>
+
+          <div class="stage-overlay">
+            <div class="status-chip" id="link-status">
+              <span class="status-dot" id="link-dot"></span>
+              <span id="link-text">Connecting to studio</span>
+            </div>
+            <div class="scene-chip" id="scene-banner" hidden>
+              Scene: <strong id="scene-name">Deep aurora</strong>
+            </div>
+          </div>
+
+          <div class="projector-tag tag-a" id="tag-a">
+            <span class="tag-swatch" id="swatch-a"></span>
+            Projector A · Astronaut
+          </div>
+          <div class="projector-tag tag-b" id="tag-b">
+            <span class="tag-swatch" id="swatch-b"></span>
+            Projector B · Secondary
+          </div>
+        </div>
+
+        <footer class="telemetry-strip">
+          <div class="telemetry-group bands-group" aria-label="Audio bands">
+            <div class="band-row">
+              <span>Bass</span>
+              <div class="meter"><div class="meter-fill bass" id="meter-bass"></div></div>
+              <output id="val-bass">0.00</output>
+            </div>
+            <div class="band-row">
+              <span>Mid</span>
+              <div class="meter"><div class="meter-fill mid" id="meter-mid"></div></div>
+              <output id="val-mid">0.00</output>
+            </div>
+            <div class="band-row">
+              <span>High</span>
+              <div class="meter"><div class="meter-fill high" id="meter-high"></div></div>
+              <output id="val-high">0.00</output>
+            </div>
+          </div>
+
+          <div class="telemetry-group matrix-group" aria-label="micro:bit V2 5x5 matrix preview">
+            <div class="matrix-grid" id="microbit-matrix" role="img" aria-label="micro:bit 5 by 5 LED preview"></div>
+            <span class="telemetry-caption">micro:bit V2</span>
+          </div>
+
+          <div class="telemetry-group wire-group">
+            <code class="wire-frame" id="wire-frame">AS,0,0,0,0,0,0,0,0,0,0,0,00</code>
+            <div class="wire-actions">
+              <button type="button" class="btn-subtle" id="btn-web-serial">Connect micro:bit USB</button>
+              <span class="serial-state" id="serial-status">Not connected</span>
+            </div>
+          </div>
+        </footer>
+      </section>
+
+      <aside class="control-rail" aria-label="Projector controls">
+        <header class="rail-header">
+          <div>
+            <h1>AstroSync</h1>
+            <p class="subtitle">Dual galaxy projector console</p>
+          </div>
+          <span class="beat-lamp" id="beat-lamp" title="Beat pulse"></span>
+        </header>
+
+        <section class="rail-section">
+          <h2>Audio input</h2>
+          <div class="segmented" role="group" aria-label="Audio source">
+            <button type="button" class="seg-btn is-active" data-audio="server">Studio feed</button>
+            <button type="button" class="seg-btn" data-audio="synth">Play beat</button>
+            <button type="button" class="seg-btn" data-audio="mic">Mic</button>
+          </div>
+          <div class="file-row">
+            <label class="file-btn" for="audio-file">
+              Load audio file (MP3/WAV)
+              <input id="audio-file" type="file" accept="audio/*" hidden />
+            </label>
+            <span class="file-note" id="audio-note">Using 128 BPM demo stream</span>
+          </div>
+        </section>
+
+        <section class="rail-section">
+          <h2>Lighting mode</h2>
+          <div class="mode-grid" id="mode-grid" role="group" aria-label="Lighting modes">
+            <button type="button" class="mode-btn is-active" data-mode="ncs">NCS smooth</button>
+            <button type="button" class="mode-btn mode-btn-drop" data-mode="ncs_drop">NCS overdrive</button>
+            <button type="button" class="mode-btn" data-mode="aurora">Aurora</button>
+            <button type="button" class="mode-btn" data-mode="breathe">Breathe</button>
+            <button type="button" class="mode-btn" data-mode="solid">Solid</button>
+            <button type="button" class="mode-btn" data-mode="strobe">Beat strobe</button>
+            <button type="button" class="mode-btn mode-btn-wide" data-mode="split">Bass / melody split</button>
+          </div>
+          <div class="toggle-row">
+            <label for="toggle-automation">Auto scene playlist</label>
+            <input id="toggle-automation" type="checkbox" class="switch" />
+          </div>
+          <div class="toggle-row">
+            <label for="toggle-ring">Show NCS audio ring</label>
+            <input id="toggle-ring" type="checkbox" class="switch" checked />
+          </div>
+        </section>
+
+        <section class="rail-section">
+          <h2>Response</h2>
+          <label class="slider-row">
+            <span>Audio reactivity</span>
+            <output id="out-reactivity">90%</output>
+            <input id="slider-reactivity" type="range" min="0" max="1" step="0.01" value="0.9" />
+          </label>
+          <label class="slider-row">
+            <span>Pattern speed</span>
+            <output id="out-speed">1.0×</output>
+            <input id="slider-speed" type="range" min="0.2" max="2.5" step="0.05" value="1.0" />
+          </label>
+        </section>
+
+        <section class="rail-section">
+          <div class="projector-header">
+            <h2>Projector A · Astronaut</h2>
+            <label class="laser-pill">
+              <input id="laser-a" type="checkbox" checked />
+              <span>Laser</span>
+            </label>
+          </div>
+          <div class="projector-controls">
+            <input id="color-a" type="color" value="#3c8cff" aria-label="Projector A color" />
+            <label class="slider-row compact">
+              <span>Brightness</span>
+              <output id="out-bri-a">100%</output>
+              <input id="bri-a" type="range" min="0" max="1" step="0.01" value="1" />
+            </label>
+            <label class="slider-row compact">
+              <span>Spin</span>
+              <output id="out-motor-a">45%</output>
+              <input id="motor-a" type="range" min="0" max="1" step="0.01" value="0.45" />
+            </label>
+          </div>
+        </section>
+
+        <section class="rail-section">
+          <div class="projector-header">
+            <h2>Projector B · Secondary</h2>
+            <label class="laser-pill">
+              <input id="laser-b" type="checkbox" checked />
+              <span>Laser</span>
+            </label>
+          </div>
+          <div class="projector-controls">
+            <input id="color-b" type="color" value="#ff44b2" aria-label="Projector B color" />
+            <label class="slider-row compact">
+              <span>Brightness</span>
+              <output id="out-bri-b">95%</output>
+              <input id="bri-b" type="range" min="0" max="1" step="0.01" value="0.95" />
+            </label>
+            <label class="slider-row compact">
+              <span>Spin</span>
+              <output id="out-motor-b">35%</output>
+              <input id="motor-b" type="range" min="0" max="1" step="0.01" value="0.35" />
+            </label>
+          </div>
+        </section>
+
+        <section class="rail-section safety-section">
+          <button type="button" id="btn-laser-master" class="safety-btn" aria-pressed="false">
+            <span class="safety-dot"></span>
+            <span id="laser-master-label">Laser master off (safe mode)</span>
+          </button>
+          <p class="safety-note">Keep green star lasers covered during bench tests.</p>
+        </section>
+      </aside>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
