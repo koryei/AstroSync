@@ -111,6 +111,8 @@
     localBeat: 0,
     localBassAvg: 0,
     lastLocalBeatMs: 0,
+    dropPaletteIdx: 0,
+    wasHighBeat: false,
     synthTimer: null,
     micStream: null,
     fileAudioEl: null,
@@ -435,6 +437,38 @@
       lvlB *= Math.min(1, 0.18 + a.mid * 0.78 + a.high * 0.3);
       lA = oa.laserEnabled ? 0.3 + 0.7 * Math.min(1, a.beat * 0.9 + a.high * 0.5) : 0;
       lB = ob.laserEnabled ? 0.25 + 0.75 * Math.min(1, a.mid * 0.7 + a.high * 0.6) : 0;
+    } else if (state.mode === "ncs_drop") {
+      const palettes = [
+        [{ r: 0, g: 145, b: 255 }, { r: 255, g: 25, b: 165 }],
+        [{ r: 155, g: 35, b: 255 }, { r: 255, g: 195, b: 15 }],
+        [{ r: 0, g: 255, b: 215 }, { r: 255, g: 35, b: 65 }],
+        [{ r: 255, g: 95, b: 0 }, { r: 40, g: 80, b: 255 }],
+        [{ r: 0, g: 235, b: 130 }, { r: 205, g: 0, b: 255 }],
+        [{ r: 255, g: 255, b: 255 }, { r: 0, g: 165, b: 255 }],
+      ];
+      const beatHigh = a.beat >= 0.72;
+      if (beatHigh && !state.wasHighBeat) {
+        state.dropPaletteIdx = (state.dropPaletteIdx + 1) % palettes.length;
+      }
+      state.wasHighBeat = beatHigh;
+      const [baseA, baseB] = palettes[state.dropPaletteIdx];
+      const kick = Math.max(a.beat, a.bass * 0.85);
+      const flash = Math.max(0, (a.beat - 0.82) / 0.18) * 0.42 * react;
+      rgbA = {
+        r: clampByte(baseA.r + (255 - baseA.r) * flash),
+        g: clampByte(baseA.g + (255 - baseA.g) * flash),
+        b: clampByte(baseA.b + (255 - baseA.b) * flash),
+      };
+      rgbB = {
+        r: clampByte(baseB.r + (255 - baseB.r) * flash * 0.85),
+        g: clampByte(baseB.g + (255 - baseB.g) * flash * 0.85),
+        b: clampByte(baseB.b + (255 - baseB.b) * flash * 0.85),
+      };
+      lvlA *= 0.5 * (1 - react) + (0.04 + Math.min(1, Math.pow(kick, 1.35) * 1.18) * 0.96) * react;
+      lvlB *= 0.5 * (1 - react) + (0.04 + Math.min(1, Math.pow(Math.max(a.beat * 0.92, a.mid * 0.82 + a.high * 0.45), 1.3) * 1.15) * 0.96) * react;
+      const burst = a.beat >= 0.6 ? 1.0 : 0.06 + a.high * 0.45;
+      lA = oa.laserEnabled ? burst : 0;
+      lB = ob.laserEnabled ? burst : 0;
     } else if (state.mode === "aurora") {
       rgbA = hsvToRgb(0.48 + 0.16 * Math.sin(t * 0.28 * spd), 0.9, 1);
       rgbB = hsvToRgb(0.74 + 0.14 * Math.cos(t * 0.22 * spd), 0.92, 1);

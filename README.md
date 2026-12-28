@@ -87,7 +87,8 @@ flowchart LR
 
 | Mode | Behavior |
 |---|---|
-| `ncs` | Sub-bass punches nebula brightness, mids shift hue, hi-hats spin the clouds and sparkle stars |
+| `ncs` | **NCS smooth:** sub-bass swells nebula brightness, mids drift hue gently, hi-hats spin the clouds |
+| `ncs_drop` | **NCS overdrive:** near-dark pre-drop dips, 100% white-hot kick slams, hard palette flips per beat, and laser star bursts |
 | `aurora` | Slow complementary cyan/violet/blue drifts nudged softly by the track |
 | `breathe` | Smooth cosine fade lifted by bass kicks |
 | `solid` | Exact manual hex RGB color, brightness, spin speed, and laser toggle per projector |
